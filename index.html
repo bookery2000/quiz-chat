@@ -1,0 +1,1313 @@
+<!-- HTML5文書であることを宣言 -->
+<!DOCTYPE html>
+<!-- ページの言語を日本語（ja）に設定 -->
+<html lang="ja">
+  <head>
+    <!-- 文字コードをUTF-8（日本語などの文字化け防止）に設定 -->
+    <meta charset="UTF-8" />
+    <!-- スマホやタブレットでも画面幅に合わせて正しく表示するための設定 -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- ブラウザのタブに表示されるページタイトル -->
+    <title>QuizChat</title>
+    <!-- SupabaseのJavaScriptライブラリ（認証・DB・リアルタイム機能）をCDNから読み込み -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <!-- ここから画面のデザイン（CSS）を記述 -->
+    <style>
+      /* すべての要素で、幅や高さの計算に余白（padding）と枠線（border）を含める設定（レイアウト崩れ防止） */
+      * {
+        box-sizing: border-box;
+      }
+      /* ページ全体（body）の基本デザイン設定 */
+      body {
+        /* OSや環境に応じて読みやすいゴシック体フォントを優先指定 */
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+          'Hiragino Kaku Gothic ProN', 'Noto Sans JP', sans-serif;
+        /* コンテンツの最大横幅を1200pxに制限（大画面で広がりすぎないようにする） */
+        max-width: 1200px;
+        /* 上下の余白は0、左右をautoにして画面の中央に配置 */
+        margin: 0 auto;
+        /* 内側の余白を上下40px・左右20px確保 */
+        padding: 40px 20px;
+        /* 行の高さを文字サイズの1.6倍にして読みやすくする */
+        line-height: 1.6;
+        /* 基本の文字色を濃いグレー（#1e293b）に設定 */
+        color: #1e293b;
+
+        /* 背景：左上から右下（135度）へ向かう淡いエメラルドグリーン系のグラデーション */
+        background: linear-gradient(
+          135deg,
+          #ecfdf5 0%,
+          #d1fae5 50%,
+          #f0fdf4 100%
+        );
+        /* 画面の高さが足りない場合でも、背景が途切れないよう最低でも画面いっぱい（100vh）の高さを確保 */
+        min-height: 100vh;
+      }
+
+      /* ▼ 左右2カラムのレイアウト */
+      .main-layout {
+        /* グリッドレイアウトを有効化 */
+        display: grid;
+        /* 左右の列を1対1（均等な半分ずつ）の幅に分割 */
+        grid-template-columns: 1fr 1fr;
+        /* 左右のカラム間の隙間を24pxに設定 */
+        gap: 24px;
+        /* 左右のカードを上端揃えで配置 */
+        align-items: start;
+      }
+
+      /* 画面幅が820px以下の狭い端末（スマホなど）では縦1列に戻すレスポンシブ設定 */
+      @media (max-width: 820px) {
+        .main-layout {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      /* アプリ上部のタイトルヘッダー領域 */
+      .app-header {
+        text-align: center;
+        margin-bottom: 32px;
+      }
+      /* タイトル上の「QUIZ × SNS」ピル型バッジ */
+      .app-badge {
+        display: inline-block;
+        background: linear-gradient(135deg, #059669, #0d9488);
+        color: #fff;
+        font-size: 0.72rem;
+        font-weight: 700;
+        /* 文字間隔を少し広げてロゴ感を演出 */
+        letter-spacing: 0.12em;
+        padding: 4px 12px;
+        border-radius: 999px;
+        margin-bottom: 10px;
+        box-shadow: 0 2px 8px rgba(5, 150, 105, 0.25);
+      }
+      /* メインタイトル「QuizChat」の装飾 */
+      h1 {
+        font-size: 2.1rem;
+        font-weight: 800;
+        margin: 0 0 8px 0;
+        letter-spacing: 0.04em;
+        /* 背景にグラデーションを敷き、文字の形に切り抜くことでグラデーション文字にする */
+        background: linear-gradient(
+          135deg,
+          #064e3b 0%,
+          #059669 55%,
+          #0d9488 100%
+        );
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+      }
+      /* サブタイトルのスタイル */
+      .app-subtitle {
+        margin: 0;
+        font-size: 0.9rem;
+        color: #64748b;
+        font-weight: 500;
+      }
+
+      /* 各機能ブロックを囲む白いカード枠（グラスモーフィズム風） */
+      section {
+        /* わずかに透ける白背景 */
+        background: rgba(255, 255, 255, 0.92);
+        /* 背景をすりガラスのようにぼかす効果 */
+        backdrop-filter: blur(8px);
+        border: 1px solid rgba(255, 255, 255, 0.8);
+        border-radius: 16px;
+        padding: 24px;
+        margin-bottom: 24px;
+        /* 立体感を出すための柔らかい影 */
+        box-shadow: 0 10px 25px -5px rgba(6, 78, 59, 0.08),
+          0 4px 10px -6px rgba(6, 78, 59, 0.04);
+      }
+      /* 各セクションの見出し（下線付き） */
+      h2 {
+        margin-top: 0;
+        margin-bottom: 16px;
+        font-size: 1.15rem;
+        color: #065f46;
+        border-bottom: 2px solid #d1fae5;
+        padding-bottom: 8px;
+      }
+      /* フォームの入力項目ごとのまとまり */
+      .field {
+        margin-bottom: 16px;
+      }
+      /* 補足ラベル（小見出し） */
+      label {
+        display: block;
+        font-weight: 600;
+        font-size: 0.85rem;
+        color: #64748b;
+        margin-bottom: 6px;
+      }
+      /* メインの入力項目ラベル */
+      label.main-label {
+        font-size: 1.05rem;
+        font-weight: 700;
+        color: #1e293b;
+        margin-bottom: 8px;
+      }
+
+      /* テキスト入力欄とプルダウンメニューの共通デザイン */
+      input[type='text'],
+      select {
+        width: 100%;
+        padding: 10px 12px;
+        border: 1px solid #cbd5e1;
+        border-radius: 8px;
+        font-size: 0.95rem;
+        background-color: #f8fafc;
+        /* フォーカス時の色変化を滑らかにする */
+        transition: border-color 0.2s, box-shadow 0.2s;
+      }
+      /* 入力欄を選択（フォーカス）したときの強調スタイル */
+      input[type='text']:focus,
+      select:focus {
+        outline: none;
+        border-color: #059669;
+        background-color: #fff;
+        box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.15);
+      }
+      /* 基本のボタンデザイン（エメラルドグリーン） */
+      button {
+        padding: 10px 20px;
+        cursor: pointer;
+        border: none;
+        border-radius: 8px;
+        background: #059669;
+        color: #fff;
+        font-size: 0.95rem;
+        font-weight: 600;
+        transition: background-color 0.2s, transform 0.1s;
+      }
+      /* ボタンにマウスを乗せたとき少し濃くする */
+      button:hover {
+        background: #047857;
+      }
+      /* ボタンを押した瞬間にわずかに凹む演出 */
+      button:active {
+        transform: scale(0.98);
+      }
+      /* 削除ボタン用の赤い警告デザイン */
+      button.danger {
+        background: #fee2e2;
+        color: #dc2626;
+        padding: 4px 10px;
+        font-size: 0.8rem;
+        margin-left: 8px;
+      }
+      button.danger:hover {
+        background: #fecaca;
+      }
+      /* クイズの選択肢ボタン（横幅いっぱいの左揃えカード風） */
+      button.choice-btn {
+        display: block;
+        width: 100%;
+        text-align: left;
+        margin-bottom: 10px;
+        padding: 12px 16px;
+        background: #f8fafc;
+        color: #1e293b;
+        border: 1px solid #e2e8f0;
+        font-weight: 500;
+      }
+      button.choice-btn:hover {
+        background: #ecfdf5;
+        border-color: #6ee7b7;
+        color: #065f46;
+      }
+      /* 登録済み問題リストの黒丸（・）と左余白を消去 */
+      ul {
+        padding-left: 0;
+        list-style: none;
+        margin-bottom: 20px;
+      }
+      /* 登録済み問題1件ごとの行デザイン（横並び配置） */
+      li {
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 8px;
+        padding: 10px 14px;
+        margin-bottom: 8px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 0.92rem;
+      }
+      /* 要素を非表示にする汎用クラス */
+      .hidden {
+        display: none;
+      }
+      /* 正解・不正解の判定メッセージ枠 */
+      .feedback {
+        font-weight: bold;
+        margin: 16px 0;
+        padding: 10px 14px;
+        border-radius: 8px;
+        background: #f8fafc;
+      }
+      /* クイズに添付された画像の表示サイズ制限 */
+      .quiz-img {
+        max-width: 100%;
+        max-height: 260px;
+        /* 縦横比を保ったまま枠内に収める */
+        object-fit: contain;
+        border-radius: 8px;
+        margin: 12px 0;
+        border: 1px solid #e2e8f0;
+        display: block;
+      }
+      .quiz-img.hidden {
+        display: none;
+      }
+
+      /* ▼ ログイン・新規登録バーのスタイル */
+      .auth-bar {
+        background: rgba(255, 255, 255, 0.95);
+        border: 1px solid #a7f3d0;
+        border-radius: 14px;
+        padding: 16px 20px;
+        margin-bottom: 24px;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+      }
+      /* メール・パスワード入力欄とボタンを横並びにするコンテナ */
+      .auth-inputs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+      }
+      .auth-inputs input {
+        width: 190px;
+        padding: 8px 12px;
+        font-size: 0.88rem;
+      }
+      /* メールアドレス・パスワード入力欄のデザイン */
+      input[type='email'],
+      input[type='password'] {
+        padding: 10px 12px;
+        border: 1px solid #cbd5e1;
+        border-radius: 8px;
+        background-color: #f8fafc;
+      }
+      /* 新規登録・ログアウト用のサブボタン（グレー） */
+      button.secondary {
+        background: #e2e8f0;
+        color: #334155;
+      }
+      /* 未ログイン時に左カラムへ表示するロック案内ボックス */
+      .locked-notice {
+        text-align: center;
+        padding: 32px 16px;
+        color: #475569;
+        background: #f8fafc;
+        border-radius: 12px;
+        border: 1px dashed #cbd5e1;
+      }
+      /* display: flex 等が指定された要素でも確実に非表示にするための強制非表示クラス */
+      .hidden {
+        display: none !important;
+      }
+    </style>
+  </head>
+
+  <body>
+    <!-- =================================================================
+         ヘッダー領域：アプリ全体のタイトルとコンセプト表示
+    ================================================================== -->
+    <header class="app-header">
+      <span class="app-badge">QUIZ × SNS</span>
+      <h1>QuizChat</h1>
+      <p class="app-subtitle">作って、シェアして、みんなで解き合うクイズSNS</p>
+    </header>
+
+    <!-- =================================================================
+         認証バー：Firebase Auth等の認証状態に応じて表示を切り替えるエリア
+    ================================================================== -->
+    <div class="auth-bar">
+      <!-- 【未ログイン状態】ログイン・新規登録フォーム
+           ※JSでログイン検知時、この要素に class="hidden" を付与して非表示にする -->
+      <div
+        id="auth-logged-out"
+        style="
+          width: 100%;
+          display: flex;
+          flex-wrap: wrap;
+          justify-content: space-between;
+          align-items: center;
+          gap: 10px;
+        "
+      >
+        <span style="font-size: 0.9rem; font-weight: 600; color: #065f46">
+          ログインすると問題の作成・保存・投稿ができます
+        </span>
+
+        <!-- 認証情報入力グループ -->
+        <div class="auth-inputs">
+          <!-- ログイン/新規登録共通のメールアドレス入力欄 -->
+          <input type="email" id="auth-email" placeholder="メールアドレス" />
+          <!-- パスワード入力欄（6文字以上のバリデーション想定） -->
+          <input
+            type="password"
+            id="auth-password"
+            placeholder="パスワード（6文字以上）"
+          />
+          <!-- 既存ユーザーログイン実行ボタン（JSのclickイベントで認証処理を呼び出し） -->
+          <button
+            type="button"
+            id="login-btn"
+            style="padding: 8px 16px; font-size: 0.88rem"
+          >
+            ログイン
+          </button>
+          <!-- 新規アカウント作成実行ボタン -->
+          <button
+            type="button"
+            id="signup-btn"
+            class="secondary"
+            style="padding: 8px 16px; font-size: 0.88rem"
+          >
+            新規登録
+          </button>
+        </div>
+      </div>
+
+      <!-- 【ログイン済み状態】ユーザー情報とログアウトボタン
+           ※初期状態は class="hidden" で非表示。JSでログイン検知時に hidden を外して表示する -->
+      <div
+        id="auth-logged-in"
+        class="hidden"
+        style="
+          width: 100%;
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+        "
+      >
+        <div>
+          <span style="font-size: 0.85rem; color: #64748b">ログイン中：</span>
+          <!-- JSでログイン中ユーザーのメールアドレス（user.email）をテキスト挿入するターゲット -->
+          <strong id="user-email-display" style="color: #065f46"></strong>
+        </div>
+        <!-- ログアウト実行ボタン（JSのclickイベントでサインアウト処理を実行） -->
+        <button
+          type="button"
+          id="logout-btn"
+          class="secondary"
+          style="padding: 6px 14px; font-size: 0.85rem"
+        >
+          ログアウト
+        </button>
+      </div>
+    </div>
+
+    <!-- =================================================================
+         メインレイアウト：画面全体を左右2カラム（作成管理 / タイムライン等）に分割
+    ================================================================== -->
+    <div class="main-layout">
+      <!-- 【左カラム】クイズ作成・登録済み一覧・個人出題エリア -->
+      <div class="left-column">
+        <!-- 未ログイン時のロック画面：会員専用機能であることを通知
+             ※JSでログイン状態になると hidden クラスが付与され隠れる -->
+        <section id="left-guest-panel">
+          <h2>マイページ（クイズ作成・管理）</h2>
+          <div class="locked-notice">
+            <p style="font-weight: bold; color: #1e293b; margin-top: 0">
+              🔒 ログインが必要です
+            </p>
+            <p style="font-size: 0.9rem; margin-bottom: 0">
+              上のフォームからログインすると問題の作成・投稿ができます。
+            </p>
+          </div>
+        </section>
+
+        <!-- ログイン済み時の会員専用パネル：初期状態は hidden で非表示
+             ※JSでログイン状態になると hidden クラスが削除され操作可能になる -->
+        <div id="left-member-panel" class="hidden">
+          <!-- セクション1：新規クイズ作成フォーム -->
+          <section>
+            <h2>1. 問題を追加する</h2>
+            <!-- 送信時（submitイベント）にJSで入力値を取得し、DB保存や一覧追加を行う -->
+            <form id="quiz-form">
+              <!-- 投稿者名フィールド：タイムライン公開時に表示されるニックネーム -->
+              <div class="field">
+                <label for="author-name" class="main-label"
+                  >タイムラインで表示される名前</label
+                >
+                <input
+                  type="text"
+                  id="author-name"
+                  placeholder="タイムラインで表示される名前"
+                  value="ゲスト"
+                  required
+                />
+              </div>
+
+              <!-- 問題文・画像フィールド -->
+              <div class="field">
+                <label for="question" class="main-label">問題文</label>
+
+                <!-- 画像添付サブフィールド（任意） -->
+                <div class="field">
+                  <label for="image-input">問題画像（任意）</label>
+                  <!-- 画像ファイル選択（changeイベントをJSで監視し、プレビュー表示やStorageアップロードに利用） -->
+                  <input type="file" id="image-input" accept="image/*" />
+                  <!-- 選択された画像のプレビュー表示領域（画像未選択時は hidden で非表示） -->
+                  <img
+                    id="image-preview"
+                    class="quiz-img hidden"
+                    alt="プレビュー"
+                  />
+                </div>
+
+                <!-- 問題文テキスト入力（必須） -->
+                <input
+                  type="text"
+                  id="question"
+                  placeholder="例：ベルギーの首都は？"
+                  required
+                />
+              </div>
+
+              <!-- 選択肢入力フィールド（動的に増減するエリア） -->
+              <div class="field">
+                <label class="main-label">選択肢（2つ以上）</label>
+                <!-- JSの初期化処理や「＋ 選択肢を追加」クリック時に、選択肢用の <input> 要素がここへ動的に追加される -->
+                <div id="choices-container"></div>
+                <!-- クリックで選択肢入力欄を1つ増やすトリガーボタン -->
+                <button type="button" id="add-choice-btn">
+                  ＋ 選択肢を追加
+                </button>
+              </div>
+
+              <!-- 正解選択フィールド -->
+              <div class="field">
+                <label for="answer" class="main-label">正解の選択肢</label>
+                <!-- #choices-container 内の入力内容と連動し、JSで <option> が動的に生成・更新されるドロップダウン -->
+                <select id="answer"></select>
+              </div>
+
+              <!-- フォーム送信ボタン：クリックで #quiz-form の submit イベントを発火し問題を保存 -->
+              <button type="submit">問題を保存する</button>
+            </form>
+          </section>
+
+          <!-- ===============================================================
+               セクション2：登録済みの問題一覧・出題選択エリア
+          ================================================================ -->
+          <section>
+            <!-- 登録されている問題の総数を表示（JSで問題追加・削除時に #count の数値を更新） -->
+            <h2>2. 登録済みの問題（<span id="count">0</span>問）</h2>
+
+            <!-- チェックボックスの一括操作ボタン群 -->
+            <div style="margin-bottom: 10px; display: flex; gap: 8px">
+              <!-- 一覧内のすべての問題のチェックボックスをONにするトリガーボタン -->
+              <button
+                type="button"
+                id="select-all-btn"
+                style="
+                  padding: 4px 10px;
+                  font-size: 0.8rem;
+                  background: #d1fae5;
+                  color: #065f46;
+                "
+              >
+                すべて選択
+              </button>
+              <!-- 一覧内のすべての問題のチェックボックスをOFFにするトリガーボタン -->
+              <button
+                type="button"
+                id="unselect-all-btn"
+                style="
+                  padding: 4px 10px;
+                  font-size: 0.8rem;
+                  background: #f1f5f9;
+                  color: #475569;
+                "
+              >
+                すべて解除
+              </button>
+            </div>
+
+            <!-- 登録済みクイズのリスト表示コンテナ
+                 ※JSでデータ読み込み後、各問題の<li>（出題選択チェックボックス・問題文・タイムライン投稿ボタン・削除ボタン等）を動的に生成して挿入する -->
+            <ul id="question-list"></ul>
+
+            <!-- 個人用クイズプレイ開始ボタン
+                 ※クリック時、#question-list でチェックされた問題を抽出し、下の #quiz-area を表示して出題を開始する -->
+            <button id="start-btn">クイズを開始する</button>
+          </section>
+
+          <!-- ===============================================================
+               セクション3：クイズ出題・解答・結果表示エリア
+               ※初期状態は class="hidden" で非表示。「クイズを開始する」押下時にJSで表示に切り替える
+          ================================================================ -->
+          <section id="quiz-area" class="hidden">
+            <!-- 現在の問題番号や進行状況（例：「第1問 / 全3問」「結果発表」など）をJSで書き換える見出し -->
+            <h2 id="quiz-progress">第1問</h2>
+
+            <!-- 出題中の問題文（または最終スコアの結果テキスト）がJSで挿入される領域 -->
+            <p
+              id="quiz-question"
+              style="font-weight: bold; font-size: 1.05rem; margin-bottom: 16px"
+            ></p>
+
+            <!-- 問題に画像が設定されている場合のみJSで src をセットし、hidden を外して表示する画像枠 -->
+            <img id="quiz-image" class="quiz-img hidden" alt="問題画像" />
+
+            <!-- 解答用の選択肢ボタン群がJSで動的に生成・配置されるコンテナ -->
+            <div id="quiz-choices"></div>
+
+            <!-- 選択肢クリック後の正誤判定メッセージ（「⭕ 正解！」「❌ 不正解...」等）を表示する領域 -->
+            <p id="quiz-feedback" class="feedback hidden"></p>
+
+            <!-- 次の問題へ進む（または結果画面へ遷移する）トリガーボタン（解答後にJSで hidden を外して表示） -->
+            <button id="next-btn" class="hidden">次の問題へ</button>
+          </section>
+        </div>
+        <!-- /#left-member-panel 終了 -->
+      </div>
+      <!-- /.left-column 終了 -->
+
+      <!-- =================================================================
+           【右カラム】みんなのクイズタイムライン（SNS共有フィード）
+      ================================================================== -->
+      <div class="right-column">
+        <section>
+          <h2>クイズのタイムライン</h2>
+          <p style="font-size: 0.85rem; color: #64748b; margin-top: -8px">
+            左の「登録済みの問題」にある「タイムラインに投稿」ボタンを押すとここに公開されます。
+          </p>
+
+          <!-- 全ユーザーの公開クイズ一覧が描画されるコンテナ
+               ※初期表示は「読み込み中...」。JSでDB（Firestore等）から公開データを取得・監視し、カード形式で中身を上書き描画する -->
+          <div id="sns-timeline">読み込み中...</div>
+        </section>
+      </div>
+      <!-- /.right-column 終了 -->
+    </div>
+    <!-- /.main-layout 終了 -->
+
+    <script>
+      // =================================================================
+      // 1. Supabase（バックエンド・DB・認証）の初期設定
+      // =================================================================
+      const SUPABASE_URL = 'https://evboyzzmywnhojxszadq.supabase.co';
+      // ブラウザから安全に利用するための公開用匿名キー（anon key）
+      const SUPABASE_ANON_KEY =
+        'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImV2Ym95enpteXduaG9qeHN6YWRxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgwNzAxNTgsImV4cCI6MjExMzY0NjE1OH0.3Q1qIenIPVQ5uVJV__jP0yKbcs1wWqgXDdiVGJK3VRU';
+
+      // Supabase操作用のクライアントインスタンスを生成
+      const supabaseClient = supabase.createClient(
+        SUPABASE_URL,
+        SUPABASE_ANON_KEY
+      );
+
+      // =================================================================
+      // 2. アプリ全体の状態（ステート）管理用変数
+      // =================================================================
+      let currentUser = null; // 現在ログイン中のユーザー情報（未ログイン時は null）
+      let questions = []; // 「登録済みの問題一覧」に表示・保持するクイズデータの配列
+
+      // 初期状態やサンプル用として用意されたデフォルトのクイズデータ
+      const defaultQuestions = [
+        {
+          id: 'sample_1',
+          question: 'ベルギーの首都は？',
+          choices: ['ロンドン', 'パリ', 'アムステルダム', 'ブリュッセル'],
+          answer_index: 3, // 正解は4番目の「ブリュッセル」（0始まりでカウント）
+          isSample: true, // サンプル問題であることを示すフラグ（DB削除対象外にする等で使用想定）
+        },
+        {
+          id: 'sample_2',
+          question: '『土』の作者は？',
+          choices: ['太宰治', '芥川龍之介', '菊池寛', '長塚節'],
+          answer_index: 3, // 正解は4番目の「長塚節」
+          isSample: true,
+        },
+      ];
+
+      // =================================================================
+      // 3. 認証ボタンのイベントリスナー（新規登録・ログイン・ログアウト）
+      // =================================================================
+
+      // 「新規登録」ボタンクリック時の処理
+      document.getElementById('signup-btn').onclick = async () => {
+        // 入力されたメールアドレス（前後の空白除去）とパスワードで新規アカウント作成
+        const { error } = await supabaseClient.auth.signUp({
+          email: document.getElementById('auth-email').value.trim(),
+          password: document.getElementById('auth-password').value,
+        });
+        // 成功・失敗に応じたアラート通知（成功時は自動的にログイン状態へ移行する）
+        alert(
+          error ? '登録エラー：' + error.message : '登録してログインしました！'
+        );
+      };
+
+      // 「ログイン」ボタンクリック時の処理
+      document.getElementById('login-btn').onclick = async () => {
+        // メールアドレスとパスワードで既存アカウントへサインイン
+        const { error } = await supabaseClient.auth.signInWithPassword({
+          email: document.getElementById('auth-email').value.trim(),
+          password: document.getElementById('auth-password').value,
+        });
+        // 失敗時のみエラーメッセージを表示（成功時の画面切り替えは下の onAuthStateChange が担当）
+        if (error) alert('ログイン失敗：' + error.message);
+      };
+
+      // 「ログアウト」ボタンクリック時の処理（セッションを破棄してサインアウト）
+      document.getElementById('logout-btn').onclick = () =>
+        supabaseClient.auth.signOut();
+
+      // =================================================================
+      // 4. 認証状態の監視と画面表示の自動切り替え（最重要フック）
+      //    ※ページ読み込み時、ログイン時、ログアウト時に自動で発火する
+      // =================================================================
+      supabaseClient.auth.onAuthStateChange(async (event, session) => {
+        // セッション情報からユーザーオブジェクトを取得（未ログインなら null）
+        currentUser = session?.user ?? null;
+
+        // ログイン状態（!!currentUser が true か false か）に応じて各パネルの hidden クラスを一括切り替え
+        document
+          .getElementById('auth-logged-out')
+          .classList.toggle('hidden', !!currentUser); // ログイン中なら未ログインバーを隠す
+        document
+          .getElementById('auth-logged-in')
+          .classList.toggle('hidden', !currentUser); // 未ログインならログイン中バーを隠す
+        document
+          .getElementById('left-guest-panel')
+          .classList.toggle('hidden', !!currentUser); // ログイン中ならロック案内を隠す
+        document
+          .getElementById('left-member-panel')
+          .classList.toggle('hidden', !currentUser); // 未ログインなら問題作成・管理パネルを隠す
+
+        if (currentUser) {
+          // --- 【ログイン時の初期化処理】 ---
+          // ヘッダーにログイン中のメールアドレスを表示
+          document.getElementById('user-email-display').textContent =
+            currentUser.email;
+          // 投稿者名の初期値としてメールアドレスの「@より前」を自動セット
+          document.getElementById('author-name').value =
+            currentUser.email.split('@')[0];
+          // Supabaseのデータベースから自分が作成したクイズ一覧を取得して描画
+          await loadMyQuizzes();
+        } else {
+          // --- 【未ログイン（ログアウト）時のリセット処理】 ---
+          questions = []; // メモリ上の問題リストを空にする
+          document.getElementById('quiz-area').classList.add('hidden'); // プレイ中のクイズ画面を閉じる
+        }
+
+        // ログイン状態に関わらず、右カラムの「みんなのクイズタイムライン」を最新状態に更新
+        loadSnsTimeline();
+      });
+
+      // =================================================================
+      // 5. クイズプレイ（出題）進行管理用の状態変数
+      // =================================================================
+      let activeQuestions = []; // 現在プレイ中のクイズセット（チェックボックスで選択された問題の配列）
+      let currentIndex = 0; // 現在出題中の問題番号（0始まり。第1問なら 0）
+      let score = 0; // 現在の正解数カウント
+      let answered = false; // 現在の問題にすでに解答済みかどうかのフラグ（二重クリック防止用）
+
+      // =================================================================
+      // 6. 問題作成フォーム関連のDOM要素取得と選択肢の動的制御
+      // =================================================================
+      const form = document.getElementById('quiz-form'); // 問題作成フォーム全体
+      const choicesContainer = document.getElementById('choices-container'); // 選択肢入力欄を並べる親コンテナ
+      const addChoiceBtn = document.getElementById('add-choice-btn'); // 「＋ 選択肢を追加」ボタン
+      const answerSelect = document.getElementById('answer'); // 正解の選択肢を選ぶドロップダウン(<select>)
+
+      /**
+       * 選択肢の入力欄（テキストボックス＋削除ボタン）を1行追加する関数
+       */
+      function addChoiceInput() {
+        // 1行分のラッパー<div>を作成し、横並びレイアウトを設定
+        const row = document.createElement('div');
+        row.style.display = 'flex';
+        row.style.gap = '8px';
+        row.style.marginBottom = '6px';
+
+        // 選択肢のテキスト入力欄を作成
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.className = 'choice-input'; // 後で一括取得するための目印クラス
+        input.required = true; // 空欄のまま送信できないよう必須設定
+
+        // その行を削除するための「削除」ボタンを作成
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button'; // フォーム送信(submit)が誤作動しないよう type="button" を明示
+        delBtn.textContent = '削除';
+        delBtn.className = 'danger';
+
+        // 削除ボタンクリック時の処理
+        delBtn.onclick = () => {
+          // 選択肢が2つ以下の場合は削除をブロック（クイズとして成立させるため）
+          if (choicesContainer.children.length <= 2) {
+            alert('選択肢は最低2つ必要です。');
+            return;
+          }
+          row.remove(); // 該当行をDOMから削除
+          updateChoiceNumbers(); // 番号が歯抜けにならないよう、残りの選択肢番号と正解プルダウンを再採番
+        };
+
+        // 作成した入力欄と削除ボタンを行<div>に入れ、コンテナへ追加
+        row.appendChild(input);
+        row.appendChild(delBtn);
+        choicesContainer.appendChild(row);
+
+        // 追加された分を含めて番号と正解プルダウンを最新化
+        updateChoiceNumbers();
+      }
+
+      /**
+       * 現在の選択肢の数に合わせて、プレースホルダー（「選択肢1」等）と
+       * 「正解の選択肢」ドロップダウン(<select>)の中身を同期・再構築する関数
+       */
+      function updateChoiceNumbers() {
+        // コンテナ内のすべての選択肢入力欄を取得
+        const inputs = choicesContainer.querySelectorAll('.choice-input');
+        // 正解プルダウンの中身を一度リセット
+        answerSelect.innerHTML = '';
+
+        // 入力欄の数だけループし、1から順に番号を振り直す
+        inputs.forEach((input, i) => {
+          input.placeholder = `選択肢${i + 1}`; // 例: 選択肢1, 選択肢2...
+
+          // 正解プルダウン用の <option> 要素を生成（valueは配列インデックスと一致する 0 始まり）
+          const opt = document.createElement('option');
+          opt.value = i;
+          opt.textContent = `選択肢${i + 1}`;
+          answerSelect.appendChild(opt);
+        });
+      }
+
+      /**
+       * 選択肢エリアを初期状態（空の選択肢2つ）にリセットする関数
+       * ※ページ読み込み時や問題保存完了後に呼び出される想定
+       */
+      function resetChoices() {
+        choicesContainer.innerHTML = ''; // 既存の選択肢をすべて消去
+        addChoiceInput(); // 選択肢1を追加
+        addChoiceInput(); // 選択肢2を追加
+      }
+
+      // 「＋ 選択肢を追加」ボタンがクリックされたら入力行を1つ増やす
+      addChoiceBtn.addEventListener('click', addChoiceInput);
+
+      // =================================================================
+      // 7. 問題画像の選択・Base64変換・プレビュー表示処理
+      // =================================================================
+      const imageInput = document.getElementById('image-input'); // ファイル選択<input type="file">
+      const imagePreview = document.getElementById('image-preview'); // フォーム内のプレビュー用<img>
+      const quizImage = document.getElementById('quiz-image'); // 出題画面用の問題画像<img>
+      let currentImageData = ''; // 選択された画像をData URL（Base64文字列）形式で一時保持する変数
+
+      // ファイルが選択（または選択解除）された時のイベント処理
+      imageInput.addEventListener('change', (e) => {
+        const file = e.target.files[0]; // 選択された1つ目のファイルを取得
+
+        // ファイル選択がキャンセルされた場合はデータを空にしてプレビューを隠す
+        if (!file) {
+          currentImageData = '';
+          imagePreview.classList.add('hidden');
+          return;
+        }
+
+        // FileReader APIを使ってローカル画像ファイルを読み込み、文字列(Data URL)へ変換
+        const reader = new FileReader();
+        reader.onload = () => {
+          currentImageData = reader.result; // 変換完了した文字列データを変数に保存（DB保存時に利用）
+          imagePreview.src = currentImageData; // プレビュー用<img>のsrcにセットして画像を表示
+          imagePreview.classList.remove('hidden');
+        };
+        reader.readAsDataURL(file); // 読み込み実行（完了すると上の onload が発火する）
+      });
+
+      // =================================================================
+      // 8. 登録済み問題リストのDOM取得と一括選択・解除ボタンの制御
+      // =================================================================
+      const questionList = document.getElementById('question-list'); // 登録済み問題一覧の<ul>
+      const countSpan = document.getElementById('count'); // 問題数表示用の<span>
+      const startBtn = document.getElementById('start-btn'); // 「クイズを開始する」ボタン
+
+      // 「すべて選択」ボタン：一覧内のすべてのチェックボックス(.quiz-checkbox)をONにする
+      document
+        .getElementById('select-all-btn')
+        .addEventListener('click', () => {
+          document
+            .querySelectorAll('.quiz-checkbox')
+            .forEach((cb) => (cb.checked = true));
+        });
+
+      // 「すべて解除」ボタン：一覧内のすべてのチェックボックス(.quiz-checkbox)をOFFにする
+      document
+        .getElementById('unselect-all-btn')
+        .addEventListener('click', () => {
+          document
+            .querySelectorAll('.quiz-checkbox')
+            .forEach((cb) => (cb.checked = false));
+        });
+
+      // =================================================================
+      // 9. クイズ出題・結果画面関連のDOM要素取得
+      // =================================================================
+      const quizArea = document.getElementById('quiz-area'); // 出題セクション全体
+      const quizProgress = document.getElementById('quiz-progress'); // 「第1問 / 全3問」などの進行状況見出し
+      const quizQuestion = document.getElementById('quiz-question'); // 出題中の問題文表示エリア
+      const quizChoices = document.getElementById('quiz-choices'); // 解答用選択肢ボタンを並べるコンテナ
+      const quizFeedback = document.getElementById('quiz-feedback'); // 「正解！」「不正解...」の判定メッセージ枠
+      const nextBtn = document.getElementById('next-btn'); // 「次の問題へ」ボタン
+
+      // =================================================================
+      // 10. 自分の問題データの読み込みと一覧描画（CRUD：Read & Delete）
+      // =================================================================
+
+      /**
+       * ログイン中ユーザーのクイズ一覧をSupabaseの `my_quizzes` テーブルから取得する関数
+       */
+      async function loadMyQuizzes() {
+        if (!currentUser) return; // 未ログイン時は何もしない
+
+        // Supabaseから自分の user_id に一致する問題を、作成日時の新しい順(降順)で取得
+        const { data, error } = await supabaseClient
+          .from('my_quizzes')
+          .select('*')
+          .eq('user_id', currentUser.id)
+          .order('created_at', { ascending: false });
+
+        if (!error) {
+          // データベースに1件以上登録があればそれを表示、0件なら初期サンプル問題を表示
+          questions = data.length > 0 ? data : [...defaultQuestions];
+          renderList(); // 取得したデータをもとに画面のリストを再描画
+        }
+      }
+
+      /**
+       * `questions` 配列の内容をもとに「2. 登録済みの問題」のリスト(<ul>)を描画する関数
+       */
+      function renderList() {
+        questionList.innerHTML = ''; // 一覧を一度空にしてリセット
+        countSpan.textContent = questions.length; // 見出しの「（〇問）」の数字を更新
+
+        questions.forEach((item) => {
+          const li = document.createElement('li');
+
+          // --- 左側：チェックボックス ＋ 問題文＆正解テキストのラベル ---
+          const leftBox = document.createElement('label');
+          leftBox.style.cssText =
+            'display: flex; align-items: center; gap: 10px; margin: 0; cursor: pointer; font-weight: normal; color: #1e293b; flex: 1;';
+
+          // 出題対象を選ぶチェックボックス（初期状態はすべてチェック済み）
+          const checkbox = document.createElement('input');
+          checkbox.type = 'checkbox';
+          checkbox.className = 'quiz-checkbox'; // 一括選択や開始時の抽出で使用するクラス
+          checkbox.value = item.id; // 問題IDを保持
+          checkbox.checked = true;
+          checkbox.style.cssText =
+            'width: 18px; height: 18px; cursor: pointer;';
+
+          // 問題文と正解の表示テキスト（例：「ベルギーの首都は？（正解：ブリュッセル）」）
+          const textSpan = document.createElement('span');
+          textSpan.textContent = `${item.question}（正解：${
+            item.choices[item.answer_index]
+          }）`;
+          leftBox.append(checkbox, textSpan);
+
+          // --- 右側アクション1：「タイムラインに投稿」ボタン ---
+          const shareBtn = document.createElement('button');
+          shareBtn.type = 'button';
+          shareBtn.textContent = 'タイムラインに投稿';
+          shareBtn.style.cssText =
+            'background:#d1fae5; color:#065f46; padding:4px 10px; font-size:0.8rem; margin-left:8px;';
+          // クリック時に右カラムのSNSタイムラインへこの問題を公開する関数を呼び出し
+          shareBtn.onclick = () => shareQuizToSns(item);
+
+          // --- 右側アクション2：「削除」ボタン ---
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.textContent = '削除';
+          delBtn.className = 'danger';
+          delBtn.onclick = async () => {
+            // サンプル問題の場合はDBには存在しないため、メモリ上の配列から除外して再描画のみ行う
+            if (item.isSample) {
+              questions = questions.filter((q) => q.id !== item.id);
+              return renderList();
+            }
+            // DB保存済みの問題の場合は Supabase の `my_quizzes` テーブルから該当レコードを削除
+            await supabaseClient
+              .from('my_quizzes')
+              .delete()
+              .eq('id', item.id)
+              .eq('user_id', currentUser.id); // 念のため自分のデータのみ削除できるよう条件指定
+            loadMyQuizzes(); // 削除後の最新一覧を再取得して描画
+          };
+
+          // 作成した要素を <li> にまとめ、<ul> に追加
+          li.append(leftBox, shareBtn, delBtn);
+          questionList.appendChild(li);
+        });
+      }
+
+      // =================================================================
+      // 11. 新規問題の保存処理（CRUD：Create）
+      // =================================================================
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault(); // フォーム送信によるページリロードを防止
+        if (!currentUser) return;
+
+        // フォームから問題文・選択肢配列・正解インデックスを取得
+        const qText = document.getElementById('question').value.trim();
+        const choices = Array.from(
+          document.querySelectorAll('.choice-input')
+        ).map((i) => i.value.trim());
+        const answerIndex = Number(document.getElementById('answer').value);
+
+        // 問題文または選択肢のいずれかが空欄なら処理を中断
+        if (!qText || choices.some((c) => !c)) return;
+
+        // Supabase の `my_quizzes` テーブルに新しい問題データを1件挿入(INSERT)
+        const { error } = await supabaseClient.from('my_quizzes').insert([
+          {
+            user_id: currentUser.id,
+            question: qText,
+            image: currentImageData || null, // 画像が選択されていればBase64文字列、なければnull
+            choices: choices,
+            answer_index: answerIndex,
+          },
+        ]);
+        if (error) return alert('保存失敗：' + error.message);
+
+        // --- 保存成功後のフォームリセット処理 ---
+        const author = document.getElementById('author-name').value; // 投稿者名だけは消えないよう退避
+        form.reset(); // 入力欄を全クリア
+        document.getElementById('author-name').value = author; // 退避した投稿者名を復元
+        currentImageData = ''; // 画像データをクリア
+        imagePreview.classList.add('hidden'); // 画像プレビューを非表示に戻す
+        resetChoices(); // 選択肢欄を初期状態（2つ）に戻す
+        loadMyQuizzes(); // 保存した問題を含めて一覧を再読み込み
+      });
+
+      // =================================================================
+      // 12. 個人クイズプレイの開始と問題表示ロジック
+      // =================================================================
+
+      // 「クイズを開始する」ボタンクリック時の処理
+      startBtn.addEventListener('click', () => {
+        // チェックが入っているチェックボックスのID一覧を文字列配列として取得
+        const checkedIds = Array.from(
+          document.querySelectorAll('.quiz-checkbox:checked')
+        ).map((cb) => String(cb.value));
+
+        // 全問題の中から、チェックされたIDに一致する問題だけを抽出して出題セットを作成
+        activeQuestions = questions.filter((q) =>
+          checkedIds.includes(String(q.id))
+        );
+
+        // 1問も選ばれていない場合は警告を出して開始しない
+        if (activeQuestions.length === 0) {
+          alert('出題する問題を1問以上チェックしてください。');
+          return;
+        }
+
+        // 進行状況を初期化し、出題画面を表示してスムーズにスクロール移動
+        currentIndex = 0;
+        score = 0;
+        quizArea.classList.remove('hidden');
+        showQuestion();
+        quizArea.scrollIntoView({ behavior: 'smooth' });
+      });
+
+      /**
+       * `currentIndex` に対応する1問分の問題文・画像・選択肢ボタンを画面に描画する関数
+       */
+      function showQuestion() {
+        answered = false; // 未解答状態にリセット
+        quizFeedback.textContent = ''; // 前回の正誤メッセージを消去
+        quizFeedback.classList.add('hidden'); // 正誤メッセージ枠を隠す
+        nextBtn.classList.add('hidden'); // 「次の問題へ」ボタンを隠す
+
+        // 現在の問題データを取得し、進行度と問題文をセット
+        const current = activeQuestions[currentIndex];
+        quizProgress.textContent = `第${currentIndex + 1}問 / 全${
+          activeQuestions.length
+        }問`;
+        quizQuestion.textContent = current.question;
+
+        // 問題に画像が紐づいている場合は表示、なければ非表示にする
+        if (current.image) {
+          quizImage.src = current.image;
+          quizImage.classList.remove('hidden');
+        } else {
+          quizImage.src = '';
+          quizImage.classList.add('hidden');
+        }
+
+        // 前回の選択肢ボタンをクリア
+        quizChoices.innerHTML = '';
+
+        // 選択肢の数だけ解答ボタンを生成し、クリック時に正誤判定関数(checkAnswer)を呼ぶよう設定
+        current.choices.forEach((choice, idx) => {
+          const btn = document.createElement('button');
+          btn.textContent = choice;
+          btn.className = 'choice-btn';
+          btn.onclick = () => checkAnswer(idx); // 自分のインデックス(idx)を渡して正誤判定
+          quizChoices.appendChild(btn);
+        });
+      }
+
+      // =================================================================
+      // 13. 個人クイズの正誤判定と「次の問題へ」進行処理
+      // =================================================================
+
+      /**
+       * 選択肢ボタンがクリックされたときに正誤を判定し、結果を表示する関数
+       * @param {number} selectedIndex - ユーザーがクリックした選択肢のインデックス（0始まり）
+       */
+      function checkAnswer(selectedIndex) {
+        if (answered) return; // すでに解答済みの場合は二重集計や上書きを防ぐため無視
+        answered = true; // 解答済みフラグを立てる
+
+        const current = activeQuestions[currentIndex]; // 現在の問題データを取得
+        quizFeedback.classList.remove('hidden'); // 正誤フィードバック枠を表示
+
+        // 選んだインデックスと正解のインデックス（answer_index）を比較
+        if (selectedIndex === current.answer_index) {
+          score++; // 正解数を1加算
+          quizFeedback.textContent = '正解！';
+          quizFeedback.style.color = '#15803d'; // 緑色の文字
+          quizFeedback.style.background = '#dcfce7'; // 薄緑色の背景
+        } else {
+          // 不正解時は正しい選択肢のテキストを教えてあげる
+          quizFeedback.textContent = `不正解… 正解は「${
+            current.choices[current.answer_index]
+          }」です。`;
+          quizFeedback.style.color = '#b91c1c'; // 赤色の文字
+          quizFeedback.style.background = '#fee2e2'; // 薄赤色の背景
+        }
+
+        // まだ次の問題が残っていれば「次の問題へ」、最終問題なら「結果を見る」にボタン文言を変更
+        nextBtn.textContent =
+          currentIndex + 1 < activeQuestions.length
+            ? '次の問題へ'
+            : '結果を見る';
+        nextBtn.classList.remove('hidden'); // 次へ進むボタンを表示
+      }
+
+      // 「次の問題へ（または結果を見る）」ボタンクリック時の処理
+      nextBtn.addEventListener('click', () => {
+        currentIndex++; // 問題番号を1つ進める
+
+        if (currentIndex < activeQuestions.length) {
+          // まだ問題が残っている場合は次の問題を描画
+          showQuestion();
+        } else {
+          // 全問終了した場合は最終結果（正解数と正答率％）を表示
+          quizProgress.textContent = '結果発表';
+          quizQuestion.textContent = `${
+            activeQuestions.length
+          }問中 ${score}問正解！（正答率 ${Math.round(
+            (score / activeQuestions.length) * 100
+          )}%）`;
+
+          // 出題用の画像・選択肢・フィードバック・次へボタンをすべて隠してスッキリさせる
+          quizImage.classList.add('hidden');
+          quizChoices.innerHTML = '';
+          quizFeedback.classList.add('hidden');
+          nextBtn.classList.add('hidden');
+        }
+      });
+
+      // =================================================================
+      // 14. ページ初回読み込み時のフォーム初期化処理
+      // =================================================================
+      // 問題作成フォームの選択肢欄を初期状態（空の選択肢2つ）にセットアップ
+      resetChoices();
+
+      // =================================================================
+      // 15. SNSタイムライン（公開クイズ一覧）の取得とカード描画
+      // =================================================================
+      const snsTimeline = document.getElementById('sns-timeline'); // タイムライン表示コンテナ
+
+      /**
+       * Supabaseの公開用 `quizzes` テーブルから全ユーザーの投稿を取得し、
+       * タイムライン上にカード形式で描画する関数
+       */
+      async function loadSnsTimeline() {
+        // 公開テーブル `quizzes` から全件を投稿日時の新しい順(降順)で取得
+        const { data, error } = await supabaseClient
+          .from('quizzes')
+          .select('*')
+          .order('created_at', { ascending: false });
+
+        // エラー時または投稿が0件の場合はメッセージを表示して終了
+        if (error)
+          return (snsTimeline.textContent = '読み込みエラー：' + error.message);
+        if (data.length === 0)
+          return (snsTimeline.textContent = 'まだ投稿がありません。');
+
+        // 「読み込み中...」などの既存表示をクリア
+        snsTimeline.innerHTML = '';
+
+        // 取得した投稿データ1件ごとにSNSカード要素を組み立てる
+        data.forEach((post) => {
+          // カード全体の外枠<div>
+          const card = document.createElement('div');
+          card.style.cssText =
+            'border:1px solid #e2e8f0; border-radius:12px; padding:16px; margin-bottom:14px; background:#fff;';
+
+          // --- カード上部：投稿者名（左）と投稿日時・削除ボタン（右） ---
+          const meta = document.createElement('div');
+          meta.style.cssText =
+            'font-size:0.82rem; color:#64748b; margin-bottom:8px; display:flex; justify-content:space-between;';
+
+          const authorStrong = document.createElement('strong');
+          authorStrong.style.color = '#059669';
+          authorStrong.textContent = `@${post.author}`; // 投稿者名（例: @ゲスト）
+
+          const rightSpan = document.createElement('span');
+          // ISO形式の日時文字列を日本ロケールの読みやすい日時表記に変換
+          rightSpan.textContent = new Date(post.created_at).toLocaleString(
+            'ja-JP'
+          );
+
+          // ログイン中かつ「自分の投稿」である場合のみ、タイムラインからの「削除」ボタンを追加表示
+          if (currentUser && post.user_id === currentUser.id) {
+            const delSnsBtn = document.createElement('button');
+            delSnsBtn.type = 'button';
+            delSnsBtn.textContent = '削除';
+            delSnsBtn.className = 'danger';
+            delSnsBtn.onclick = () => deleteQuizFromSns(post.id); // SNS投稿削除関数を呼び出し
+            rightSpan.appendChild(delSnsBtn);
+          }
+          meta.append(authorStrong, rightSpan);
+
+          // --- カード中央：問題文と添付画像 ---
+          const title = document.createElement('p');
+          title.style.cssText =
+            'font-weight:bold; font-size:1.02rem; margin:0 0 10px 0;';
+          title.textContent = post.question;
+          card.append(meta, title);
+
+          // 投稿に画像が含まれている場合のみ<img>を生成して追加
+          if (post.image) {
+            const img = document.createElement('img');
+            img.src = post.image;
+            img.className = 'quiz-img';
+            card.appendChild(img);
+          }
+
+          // --- カード下部：その場で解ける選択肢ボタン群と正誤判定結果 ---
+          const judgeMsg = document.createElement('div');
+          judgeMsg.style.cssText =
+            'font-weight:bold; font-size:0.9rem; margin-top:8px;';
+
+          // 選択肢ごとにボタンを作成（個人クイズと違い、タイムライン上では何度でも押し直して試せる仕様）
+          post.choices.forEach((choiceText, idx) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.textContent = choiceText;
+            btn.className = 'choice-btn';
+            btn.onclick = () => {
+              // クリックされた選択肢が正解かどうかを判定し、すぐ下の judgeMsg に結果をリアルタイム表示
+              judgeMsg.textContent =
+                idx === post.answer_index
+                  ? '⭕ 正解！'
+                  : `❌ 不正解… 正解は「${post.choices[post.answer_index]}」`;
+              judgeMsg.style.color =
+                idx === post.answer_index ? '#15803d' : '#b91c1c';
+            };
+            card.appendChild(btn);
+          });
+
+          // 判定結果表示枠をカード末尾に追加し、完成したカードをタイムラインへ挿入
+          card.appendChild(judgeMsg);
+          snsTimeline.appendChild(card);
+        });
+      }
+
+      // =================================================================
+      // 16. SNSタイムラインへのクイズ公開・投稿削除処理（CRUD：Create & Delete）
+      // =================================================================
+
+      /**
+       * マイリスト（my_quizzes）の問題を、みんなの公開タイムライン（quizzesテーブル）へコピー投稿する関数
+       * @param {Object} item - 公開対象の問題オブジェクト
+       */
+      async function shareQuizToSns(item) {
+        // 未ログイン状態での実行をブロック
+        if (!currentUser) return alert('ログインが必要です。');
+
+        // フォームの「タイムラインで表示される名前」を取得（空欄ならデフォルトで「ゲスト」を使用）
+        const authorName =
+          document.getElementById('author-name').value.trim() || 'ゲスト';
+
+        // 公開用テーブル `quizzes` に問題データを1件挿入（INSERT）
+        const { error } = await supabaseClient.from('quizzes').insert([
+          {
+            user_id: currentUser.id, // 投稿者のユーザーID（後で自分の投稿だけ削除できるようにするため）
+            author: authorName, // タイムラインに表示するニックネーム
+            question: item.question, // 問題文
+            image: item.image || null, // 添付画像（なければ null）
+            choices: item.choices, // 選択肢の配列
+            answer_index: item.answer_index, // 正解のインデックス番号
+          },
+        ]);
+
+        if (error) {
+          alert('シェアに失敗しました：' + error.message);
+        } else {
+          alert('タイムラインに公開しました！');
+          loadSnsTimeline(); // 自分の画面のタイムラインを即座に最新化
+        }
+      }
+
+      /**
+       * タイムライン上の自分の投稿を削除する関数
+       * @param {number|string} postId - 削除対象の投稿ID（quizzesテーブルのid）
+       */
+      async function deleteQuizFromSns(postId) {
+        // 誤操作防止の確認ダイアログを表示（「キャンセル」なら中断）
+        if (!confirm('タイムラインからこの投稿を削除しますか？')) return;
+
+        // 公開テーブル `quizzes` から該当IDのレコードを削除（DELETE）
+        const { error } = await supabaseClient
+          .from('quizzes')
+          .delete()
+          .eq('id', postId)
+          .eq('user_id', currentUser.id); // 他人の投稿を消せないよう、自分の user_id とも一致することを条件に指定
+
+        if (error) {
+          alert('削除に失敗しました：' + error.message);
+        } else {
+          loadSnsTimeline(); // 削除後の最新タイムラインを再取得して画面を更新
+        }
+      }
+
+      // =================================================================
+      // 17. Supabase Realtime によるタイムラインの自動リアルタイム更新設定
+      // =================================================================
+      // 他のユーザーが新しいクイズを投稿したり削除したりした際、
+      // ページをリロードしなくても自動でタイムラインが更新されるようDBの変更を監視（購読）する
+      supabaseClient
+        .channel('realtime-quizzes') // 任意のチャンネル名を指定して接続を作成
+        .on(
+          'postgres_changes', // データベース（PostgreSQL）の変更イベントを監視
+          {
+            event: '*', // すべての操作（INSERT:追加 / UPDATE:更新 / DELETE:削除）を対象にする
+            schema: 'public', // 監視対象のスキーマ
+            table: 'quizzes', // 監視対象のテーブル名（公開タイムライン用テーブル）
+          },
+          loadSnsTimeline // 変更を検知したら loadSnsTimeline() を自動実行して画面を最新化
+        )
+        .subscribe(); // リアルタイム監視（WebSocket接続）を開始
+
+      // ページ初回読み込み時にも最初の1回としてタイムラインを取得・表示する
+      loadSnsTimeline();
+    </script>
+  </body>
+</html>
